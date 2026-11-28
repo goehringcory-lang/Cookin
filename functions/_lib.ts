@@ -11,6 +11,8 @@ export interface Env {
   ACCESS_AUD?: string;
   /** Bearer token for automation (weekly NYT sync). */
   API_TOKEN?: string;
+  /** Client ID of the Cloudflare Access service token used by the daily ideas finder (not a secret). */
+  IDEAS_CLIENT_ID?: string;
   /** "1" only in local dev: skip auth. */
   DEV_ALLOW_ANON?: string;
 }

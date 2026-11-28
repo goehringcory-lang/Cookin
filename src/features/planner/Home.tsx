@@ -12,6 +12,7 @@ import { SwapBar } from "./SwapBar";
 import { CartIcon, ChevronL, ChevronR, GearIcon, HaveBadge, MoreIcon, PlusIcon, RecipeImg, Time } from "./ui";
 import { LunchSlot, describeLunch, useKitchenStatus } from "@features/lunches";
 import { href } from "./routes";
+import { IdeasCard, IdeasLink } from "@features/ideas";
 
 export function Home({ start }: { start?: string }) {
   const today = todayYmd();
@@ -58,6 +59,8 @@ export function Home({ start }: { start?: string }) {
         </div>
         <button className="ck-icon-btn" aria-label="Settings" onClick={() => navigate("settings")}><GearIcon /></button>
       </header>
+
+      {!isPastWeek && <IdeasCard />}
 
       {isThisWeek && (
         <>
@@ -205,7 +208,10 @@ function DayRow({ date, today, ws, plan, byId, status, readOnly }: DayRowProps) 
         <div className="ck-add-slot ck-pl-slot-empty">{lunch ? entryLabel(lunch, byId) : "Nothing planned"}</div>
       ) : (
         <div className="ck-pl-emptyday">
-          <button className="ck-add-slot" onClick={() => navigate(href.plan(ws, planId(date, "dinner")))}><PlusIcon /> Add dinner</button>
+          <div className="ck-pl-emptyday__row">
+            <button className="ck-add-slot" onClick={() => navigate(href.plan(ws, planId(date, "dinner")))}><PlusIcon /> Add dinner</button>
+            <IdeasLink slot={planId(date, "dinner")} />
+          </div>
           <LunchLine date={date} lunch={lunch} byId={byId} ws={ws} />
         </div>
       )}

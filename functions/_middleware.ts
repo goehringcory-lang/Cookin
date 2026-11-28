@@ -7,7 +7,9 @@ import { json } from "./_lib";
  *  2. A valid Cloudflare Access JWT (Cf-Access-Jwt-Assertion header or CF_Authorization cookie):
  *     RS256 signature from https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs, aud = ACCESS_AUD,
  *     not expired, email in ALLOWED_EMAILS. The plain email header alone is never trusted.
- *  3. DEV_ALLOW_ANON=1                              (local wrangler dev only)
+ *  3. A valid Cloudflare Access *service token* JWT whose common_name is IDEAS_CLIENT_ID
+ *     (the daily "What can I make?" finder, tools/ideas). Same signature and aud checks.
+ *  4. DEV_ALLOW_ANON=1                              (local wrangler dev only)
  */
 export const onRequest: PagesFunction<Env> = async ctx => {
   const url = new URL(ctx.request.url);
@@ -18,9 +20,10 @@ export const onRequest: PagesFunction<Env> = async ctx => {
   if (env.DEV_ALLOW_ANON === "1") return ctx.next();
   const token = ctx.request.headers.get("cf-access-jwt-assertion") || cookie(ctx.request.headers.get("cookie"), "CF_Authorization");
   if (token && env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
-    const email = await verifyAccessJwt(token, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD).catch(() => null);
+    const who = await verifyAccessJwt(token, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD).catch(() => null);
     const allowed = (env.ALLOWED_EMAILS || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
-    if (email && allowed.includes(email.toLowerCase())) return ctx.next();
+    if (who?.email && allowed.includes(who.email.toLowerCase())) return ctx.next();
+    if (who && !who.email && who.serviceId && env.IDEAS_CLIENT_ID && who.serviceId === env.IDEAS_CLIENT_ID.trim()) return ctx.next();
   }
   return json({ error: "not_authorized" }, 401);
 };
@@ -44,8 +47,8 @@ async function accessKeys(team: string): Promise<Jwk[]> {
   certCache = { at: Date.now(), keys: body.keys };
   return body.keys;
 }
-/** Returns the verified email, or null. */
-async function verifyAccessJwt(token: string, team: string, aud: string): Promise<string | null> {
+/** Returns who the verified token is for (a person's email, or a service token's client id), or null. */
+async function verifyAccessJwt(token: string, team: string, aud: string): Promise<{ email?: string; serviceId?: string } | null> {
   const [h, p, sig] = token.split(".");
   if (!h || !p || !sig) return null;
   const header = JSON.parse(new TextDecoder().decode(b64url(h))) as { kid?: string; alg?: string };
@@ -55,10 +58,11 @@ async function verifyAccessJwt(token: string, team: string, aud: string): Promis
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(sig), new TextEncoder().encode(`${h}.${p}`));
   if (!ok) return null;
-  const claims = JSON.parse(new TextDecoder().decode(b64url(p))) as { aud?: string | string[]; exp?: number; email?: string; iss?: string };
+  const claims = JSON.parse(new TextDecoder().decode(b64url(p))) as { aud?: string | string[]; exp?: number; email?: string; iss?: string; common_name?: string };
   const auds = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!auds.includes(aud)) return null;
   if (!claims.exp || claims.exp * 1000 < Date.now()) return null;
   if (claims.iss && claims.iss !== `https://${team}`) return null;
-  return claims.email || null;
+  if (claims.email) return { email: claims.email };
+  return claims.common_name ? { serviceId: claims.common_name } : null;
 }

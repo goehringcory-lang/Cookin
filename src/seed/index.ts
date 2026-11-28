@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, DEFAULT_STAPLES, addDays, weekStart, todayYmd } from 
 import recipesJson from "./recipes.json";
 import ingredientsJson from "./ingredients.json";
 import inventoryJson from "./inventory.json";
+import { seedIdeaRun, seedIdeas } from "./ideas";
 
 type SeedDoc = { c: CollectionName; id: string; data: unknown };
 
@@ -105,6 +106,8 @@ export function buildSeedDocs(opts: { fresh?: boolean; noPlan?: boolean } = {}):
     docs.push({ c: "staples", id: s.id, data: staple });
   }
   if (!opts.noPlan) for (const p of seedPlan()) docs.push({ c: "plan", id: p.id, data: p });
+  for (const i of seedIdeas) docs.push({ c: "ideas", id: i.id, data: i });
+  docs.push({ c: "ideaMeta", id: "run", data: seedIdeaRun });
   return docs;
 }
 

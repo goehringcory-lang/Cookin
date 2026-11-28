@@ -6,7 +6,8 @@
  *   /add=<slot>   previewed from the planner picker ("Add to Thursday")
  */
 import { useMemo, useState, type ReactElement } from "react";
-import type { Recipe } from "@shared/types";
+import type { Idea, Recipe } from "@shared/types";
+import { useCollection } from "@shared/store";
 import { navigate } from "../../app/nav";
 import { addDays, addManualItem, planId, setStatus, todayYmd, weekStart } from "@shared/domain";
 import { dayName, defaultServings, itemName, lineStatuses, match, relDay, scaleLine, servingFactor, shortDate } from "../planner/logic";
@@ -15,13 +16,18 @@ import { entryLabel } from "../planner/Home";
 import { href, parseParams, parseSlot } from "../planner/routes";
 import { BackIcon, CheckIcon, ExternalIcon, HaveBadge, RecipeImg, Sheet, SwapIcon, Time, ToastHost, toast } from "../planner/ui";
 import { removeRecipe, restoreRecipe } from "../recipes/add";
+import { ideaAsRecipe, withStaples } from "../ideas/logic";
+import { hideIdea, saveIdea } from "../ideas/actions";
 import "../planner/planner.css";
 
 export function RecipeScreen({ id: param }: { id: string }) {
   const { head, params } = parseParams(param);
   const id = head ?? "";
   const { byId } = useRecipes();
-  const recipe = byId[id];
+  const ideas = useCollection("ideas");
+  // Not in the library yet: a "What can I make?" idea, previewed before saving.
+  const idea = byId[id] ? undefined : ideas[id];
+  const recipe = byId[id] ?? (idea ? ideaAsRecipe(idea) : undefined);
   if (!recipe) {
     return (
       <div className="ck-pl ck-empty">
@@ -31,15 +37,17 @@ export function RecipeScreen({ id: param }: { id: string }) {
       </div>
     );
   }
-  return <><RecipeDetail recipe={recipe} ctx={params} /><ToastHost /></>;
+  return <><RecipeDetail recipe={recipe} ctx={params} idea={idea} /><ToastHost /></>;
 }
 
 const STATUS_TEXT = { have: "In stock", low: "Running low", missing: "Need", unknown: "", ignored: "", optional: "Optional" } as const;
 
-function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, string> }) {
+function RecipeDetail({ recipe, ctx, idea }: { recipe: Recipe; ctx: Record<string, string>; idea?: Idea }) {
   const today = todayYmd();
   const plan = usePlan();
-  const status = useStatusMap();
+  const rawStatus = useStatusMap();
+  // Ideas follow the recommendation rules: pepper and everyday oils count as on hand.
+  const status = useMemo(() => (idea ? withStaples(rawStatus) : rawStatus), [idea, rawStatus]);
   const settings = useSettings();
   const { byId } = useRecipes();
   const [planSheet, setPlanSheet] = useState(false);
@@ -74,7 +82,10 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
   const overline = planSlot ? `${when(planSlot.date, planSlot.meal).replace(/^./, (c) => c.toUpperCase())} · ${planSlot.meal === "dinner" ? "Dinner" : "Lunch"}`
     : swapSlot ? `Swap for ${when(swapSlot.date, swapSlot.meal)}`
     : addSlot ? `Pick for ${when(addSlot.date, addSlot.meal)}`
+    : idea ? "Found by Cookin"
     : undefined;
+  /** An idea joins the library the moment it's planned or saved. */
+  const keep = () => { if (idea) saveIdea(idea); };
 
   const back = () => (history.length > 1 ? history.back() : navigate("recipes"));
 
@@ -98,6 +109,7 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
     action = (
       <button className="ck-btn ck-btn--primary ck-btn--block" onClick={() => {
         const undo = snapshot([addSlot]);
+        keep();
         assign(addSlot.date, addSlot.meal, { kind: "recipe", refId: recipe.id, servings: there?.servings });
         toast(`Added to ${when(addSlot.date, addSlot.meal)}.`, { label: "Undo", run: () => restore(undo) });
         back();
@@ -110,6 +122,13 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
         assign(planSlot.date, planSlot.meal, { ...rest, cooked: !entry!.cooked });
         if (!entry!.cooked) toast("Marked as cooked. Nice work.");
       }}><CheckIcon />{entry!.cooked ? "Cooked" : "Mark as cooked"}</button>
+    );
+  } else if (idea) {
+    action = (
+      <div className="ck-pl-ideabar">
+        <button className="ck-btn ck-btn--secondary" onClick={() => { saveIdea(idea); toast(`Saved ${recipe.title} to your recipes.`); }}>Save recipe</button>
+        <button className="ck-btn ck-btn--primary" onClick={() => setPlanSheet(true)}>Add to a night</button>
+      </div>
     );
   } else {
     action = <button className="ck-btn ck-btn--primary ck-btn--block" onClick={() => setPlanSheet(true)}>Add to plan</button>;
@@ -126,6 +145,8 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
         {overline && <span className="ck-overline">{overline}</span>}
         <h1 className="ck-display ck-pl-recipe__title">{recipe.title}</h1>
         {recipe.source === "nyt" && <div className="ck-muted ck-small">NYT Cooking</div>}
+        {idea?.site && <div className="ck-muted ck-small">{idea.site}</div>}
+        {!idea && recipe.addedVia === "idea" && <div className="ck-muted ck-small">Found by Cookin</div>}
         <div className="ck-pl-recipe__meta">
           <Time minutes={recipe.totalMinutes} />
           <HaveBadge missing={m.a.missing.length} />
@@ -187,7 +208,15 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
           </a>
         )}
 
-        {recipe.archived ? (
+        {idea ? (
+          <button className="ck-btn ck-btn--ghost ck-pl-remove" onClick={() => {
+            hideIdea(idea.id);
+            toast(`Hid ${recipe.title}. It won’t be suggested again.`, { label: "Undo", run: () => hideIdea(idea.id, false) });
+            back();
+          }}>
+            Not for us
+          </button>
+        ) : recipe.archived ? (
           <button className="ck-btn ck-btn--secondary ck-pl-remove" onClick={() => { restoreRecipe(recipe.id); toast(`${recipe.title} is back in your library.`); }}>
             Add back to my library
           </button>
@@ -203,13 +232,13 @@ function RecipeDetail({ recipe, ctx }: { recipe: Recipe; ctx: Record<string, str
 
       <div className="ck-actionbar ck-pl-recipe__bar">{action}</div>
 
-      <AddToPlanSheet open={planSheet} onClose={() => setPlanSheet(false)} recipe={recipe} servings={localServings} plan={plan} byId={byId} />
+      <AddToPlanSheet open={planSheet} onClose={() => setPlanSheet(false)} recipe={recipe} servings={localServings} plan={plan} byId={byId} beforeAssign={keep} />
     </div>
   );
 }
 
-function AddToPlanSheet({ open, onClose, recipe, servings, plan, byId }: {
-  open: boolean; onClose: () => void; recipe: Recipe; servings: number;
+function AddToPlanSheet({ open, onClose, recipe, servings, plan, byId, beforeAssign }: {
+  open: boolean; onClose: () => void; recipe: Recipe; servings: number; beforeAssign?: () => void;
   plan: Record<string, import("@shared/types").PlanEntry>; byId: Record<string, Recipe>;
 }) {
   const today = todayYmd();
@@ -225,6 +254,7 @@ function AddToPlanSheet({ open, onClose, recipe, servings, plan, byId }: {
           return (
             <button key={d} role="menuitem" onClick={() => {
               const undo = snapshot([{ date: d, meal: "dinner" }]);
+              beforeAssign?.();
               assign(d, "dinner", { kind: "recipe", refId: recipe.id, servings: servings === defaultServings(recipe, settings.householdSize) ? undefined : servings });
               toast(`Added to ${relDay(d, today) === "Today" ? "tonight" : dayName(d, true)}.`, { label: "Undo", run: () => restore(undo) });
               onClose();

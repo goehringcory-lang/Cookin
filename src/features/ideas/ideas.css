@@ -1,0 +1,56 @@
+/* "What can I make?" screen, the This week card and the empty-night link. Tokens only. */
+
+/* ---------- card on This week ---------- */
+.ck-ideas-card {
+  display: flex; align-items: center; gap: var(--ck-s3); width: 100%; margin: 0 0 var(--ck-s4);
+  border: 1px solid var(--ck-border); text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: var(--ck-tap);
+}
+.ck-ideas-card:active { transform: scale(0.99); }
+.ck-ideas-card__icon {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--ck-primary-soft); color: var(--ck-primary);
+}
+.ck-ideas-card__icon svg { width: 22px; height: 22px; fill: currentColor; }
+.ck-ideas-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ck-ideas-card__text b { font-family: var(--ck-font-display); font-size: var(--ck-fs-lead); font-weight: 600; }
+.ck-ideas-card__go { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ck-text-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- link on an empty night ---------- */
+.ck-pl-emptyday__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ck-s2); }
+.ck-ideas-link {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 72px; padding: 0 var(--ck-s2);
+  border: 1.5px dashed var(--ck-primary); border-radius: var(--ck-r-md); background: transparent;
+  color: var(--ck-primary-press); font: inherit; font-weight: 600; font-size: var(--ck-fs-small); line-height: 1.2; text-align: center; cursor: pointer;
+}
+.ck-ideas-link svg { flex: none; width: 16px; height: 16px; fill: currentColor; }
+
+/* ---------- screen ---------- */
+.ck-ideas__bar { display: flex; align-items: flex-start; gap: var(--ck-s1); margin: 0 0 var(--ck-s3) calc(-1 * var(--ck-s2)); }
+.ck-ideas__head { flex: 1; min-width: 0; }
+.ck-ideas__head .ck-h1 { margin: 0; }
+.ck-ideas__head .ck-appbar__sub { margin: 4px 0 0; font-size: var(--ck-fs-small); }
+.ck-ideas__updated { color: var(--ck-text-faint); }
+.ck-ideas__chips { margin-bottom: var(--ck-s4); padding-bottom: 2px; }
+.ck-ideas__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ck-s2); }
+.ck-ideas__empty .ck-h2, .ck-ideas__empty p { margin: 0; }
+
+.ck-ideas__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ck-s3); }
+.ck-ideas__card { overflow: hidden; display: flex; flex-direction: column; }
+.ck-ideas__open {
+  display: grid; grid-template-columns: 104px 1fr; gap: var(--ck-s3); align-items: start;
+  width: 100%; padding: var(--ck-s3); border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.ck-ideas__img { width: 104px; height: 104px; border-radius: var(--ck-r-md); overflow: hidden; background: var(--ck-surface-2); }
+.ck-ideas__img img, .ck-ideas__img .ck-recipe-card__fallback { width: 100%; height: 100%; object-fit: cover; }
+.ck-ideas__body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ck-ideas__title { margin: 0; font-size: var(--ck-fs-body); font-weight: 600; line-height: 1.25; }
+.ck-ideas__body .ck-recipe-card__meta { flex-wrap: wrap; gap: 6px 10px; }
+.ck-ideas__kid { background: var(--ck-primary-soft); color: var(--ck-primary-press); }
+.ck-ideas__note { margin: 2px 0 0; color: var(--ck-text-muted); }
+.ck-ideas__card .ck-ideas__hide { align-self: flex-end; margin: calc(-1 * var(--ck-s3)) var(--ck-s2) var(--ck-s1) 0; color: var(--ck-text-muted); font-weight: 500; font-size: var(--ck-fs-small); }
+
+.ck-ideas__footer { display: flex; flex-direction: column; gap: var(--ck-s2); margin-top: var(--ck-s4); }
+.ck-ideas__asked { text-align: center; margin: var(--ck-s2) 0; }
+
+/* Recipe screen action bar for an idea: Save recipe + Add to a night. */
+.ck-pl-ideabar { display: grid; grid-template-columns: 1fr 1.4fr; gap: var(--ck-s2); width: 100%; }
