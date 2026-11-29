@@ -71,7 +71,7 @@ export interface Recipe {
   /** Cory removed it from his library in the app; NYT box syncs must not bring it back. */
   removed?: boolean;
   /** "link": added by pasting/sharing a recipe link. Box syncs never archive these. */
-  addedVia?: "link" | "box";
+  addedVia?: "link" | "box" | "idea";
   addedAt: number;
   updatedAt: number;
 }
@@ -197,6 +197,48 @@ export interface NytSyncInfo {
   updatedAt: number;
 }
 
+/* ---------- "What can I make?" ideas ---------- */
+
+/**
+ * Collection `ideas`, doc id = the id the recipe gets when saved (webRecipeId(url), "my-<hash>").
+ * Found by the daily Claude run (tools/ideas): public recipes whose every required ingredient was
+ * in the kitchen when found. The app re-checks them live and only shows ones still makeable.
+ * Saving copies it into `recipes` under the same id (addedVia "idea").
+ */
+export interface Idea {
+  id: string;
+  title: string;
+  url: string;
+  /** Site name, e.g. "Budget Bytes". */
+  site?: string;
+  ingredients: string[];
+  steps?: string[];
+  totalMinutes?: number;
+  yield?: string;
+  servings?: number;
+  imageUrl?: string;
+  tags?: string[];
+  /** Claude's call: mild, familiar food a picky toddler is likely to eat. */
+  kidFriendly?: boolean;
+  /** One short line on why, e.g. "Mild, cheesy pasta". */
+  note?: string;
+  foundAt: number;
+  /** "Not for us": never shown or found again. */
+  hidden?: boolean;
+  updatedAt: number;
+}
+
+/** Collection `ideaMeta`, doc id "run": the daily finder's last run, and "Find more" requests from the app. */
+export interface IdeaRun {
+  /** Last finished run (ms). */
+  at?: number;
+  /** Ideas added by that run. */
+  added?: number;
+  /** Cory tapped "Find more" at this time; the next run looks harder and clears nothing (it compares to `at`). */
+  wantMoreAt?: number;
+  updatedAt: number;
+}
+
 /* ---------- collections registry ---------- */
 
 export interface Collections {
@@ -208,9 +250,11 @@ export interface Collections {
   list: ListEntry;
   settings: AppSettings;
   meta: NytSyncInfo;
+  ideas: Idea;
+  ideaMeta: IdeaRun;
 }
 export type CollectionName = keyof Collections;
-export const COLLECTIONS: CollectionName[] = ["inventory", "customItems", "recipes", "plan", "staples", "list", "settings", "meta"];
+export const COLLECTIONS: CollectionName[] = ["inventory", "customItems", "recipes", "plan", "staples", "list", "settings", "meta", "ideas", "ideaMeta"];
 
 /* ---------- sync wire format (client <-> /api) ---------- */
 

@@ -15,7 +15,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply cookin --remote",
     "deploy": "npm run build && wrangler pages deploy dist --project-name cookin",
     "lint": "eslint .",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "ideas": "NODE_USE_ENV_PROXY=1 vite-node tools/ideas/run.ts --"
   },
   "dependencies": {
     "react": "^19.1.0",

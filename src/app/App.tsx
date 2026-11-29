@@ -8,6 +8,7 @@ import { KitchenScreen } from "@features/inventory";
 import { RecipesScreen } from "@features/recipes";
 import { RecipeScreen } from "@features/recipe";
 import { SettingsScreen } from "@features/settings";
+import { IdeasScreen } from "@features/ideas";
 import { ToastHost } from "@shared/ui";
 
 // Rarely used screens load on demand to keep the first paint small on phones.
@@ -60,6 +61,7 @@ export function App() {
     case "recipes": screen = <RecipesScreen key={route.param ?? ""} add={addParam(route.param)} />; break;
     case "recipe": screen = <RecipeScreen id={route.param || ""} />; break;
     case "settings": screen = <SettingsScreen />; break;
+    case "ideas": screen = <IdeasScreen param={route.param} />; break;
     case "ui": screen = <Suspense fallback={null}><UiGallery /></Suspense>; break;
     default: screen = <HomeScreen />;
   }
