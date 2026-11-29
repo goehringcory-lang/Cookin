@@ -16,9 +16,11 @@ can't read blocks the recipe. NYT and other paywalled sites are excluded.
 1. **Cloudflare Access service token.** Zero Trust → Access → Service credentials → Service Tokens →
    Create, name it `cookin-ideas`, duration *Non-expiring*. Copy the Client ID and Client Secret.
 2. **Let it in.** Zero Trust → Access → Applications → Cookin → Policies → Add a policy:
-   name `Daily ideas`, Action **Service Auth**, Include → *Service Token* → `cookin-ideas`. Save.
-3. **Tell the app which token it is.** Cloudflare → Workers & Pages → cookin → Settings → Variables and
-   Secrets → add `IDEAS_CLIENT_ID` = the Client ID (plain text is fine; it isn't the secret). Redeploy.
+   name `Daily ideas`, Action **Service Auth**, Include → *Service Token* → `cookin-ideas` (the live app
+   uses "Any Access Service Token"; the middleware still only accepts IDEAS_CLIENT_ID). Save.
+3. **Tell the app which token it is.** `wrangler pages secret put IDEAS_CLIENT_ID --project-name cookin`
+   with the Client ID, then redeploy. It must be a secret: because the repo has a wrangler.toml, Pages
+   ignores plain-text variables set in the dashboard.
 4. **Give the scheduled task the token.** In the Claude project's cloud environment settings, add the
    two values so requests to `cookin.pages.dev` carry them: as Network secrets (headers
    `CF-Access-Client-Id` and `CF-Access-Client-Secret` for host `cookin.pages.dev`) if offered,
@@ -54,9 +56,10 @@ Do not edit code, commit or push.
 3. Find dinner recipes (main dishes) that use only what is in stock. Pick 2 or 3 in-stock main ingredients at a time,
    proteins and freezer items first, and use WebSearch, for example "ground beef black beans tortillas dinner recipe".
    Prefer these sites, which allow the check to read them: tasteofhome.com, recipetineats.com, pinchofyum.com,
-   spendwithpennies.com, natashaskitchen.com, jocooks.com, wellplated.com, food.com, delish.com, thepioneerwoman.com,
+   spendwithpennies.com, natashaskitchen.com, jocooks.com, wellplated.com, food.com, thepioneerwoman.com,
    onceuponachef.com, skinnytaste.com, bbcgoodfood.com, loveandlemons.com, thekitchn.com. Skip NYT Cooking, America's Test
-   Kitchen, and Allrecipes, Serious Eats, Simply Recipes and EatingWell (they block automated reads). Short ingredient
+   Kitchen, and Allrecipes, Serious Eats, Simply Recipes, EatingWell, Budget Bytes and Delish (they block
+   automated reads or search). Short ingredient
    lists (12 lines or fewer) pass far more often.
 4. Check each candidate with `npm run ideas -- check "<url>"`, adding:
    --kid   only for mild, familiar food a picky 2-and-a-half-year-old is likely to eat (pasta, rice, chicken, cheese,
