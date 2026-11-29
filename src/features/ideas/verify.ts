@@ -33,7 +33,7 @@ export function verifyCandidate(
   if (!r.ingredients || r.ingredients.length < 3) return { ok: false, reason: "no_ingredients" };
   const now = extra.now ?? Date.now();
   const idea: Idea = {
-    id: r.id, title: r.title, url: r.url, ingredients: r.ingredients, steps: r.steps,
+    id: r.id, title: cleanTitle(r.title), url: r.url, ingredients: r.ingredients, steps: r.steps,
     totalMinutes: r.totalMinutes, yield: r.yield, servings: r.servings, imageUrl: r.imageUrl, tags: r.tags,
     site: extra.site, kidFriendly: extra.kidFriendly, note: extra.note, foundAt: now, updatedAt: now,
   };
@@ -48,3 +48,6 @@ export function verifyCandidate(
   for (const k of Object.keys(idea) as (keyof Idea)[]) if (idea[k] === undefined) delete idea[k];
   return { ok: true, idea, freezer };
 }
+
+/** "Honey Glazed Salmon Recipe" -> "Honey Glazed Salmon"; "Easy Teriyaki Chicken Recipe (VIDEO)" -> "Easy Teriyaki Chicken". */
+export const cleanTitle = (t: string) => t.replace(/\s*\((video|easy|recipe)\)\s*$/i, "").replace(/\s+recipe$/i, "").trim() || t;

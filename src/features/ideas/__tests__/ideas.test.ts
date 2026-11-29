@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Idea, Recipe, StockStatus } from "@shared/types";
 import { applyFilters, freezerLine, liveIdeas, updatedLabel, withStaples } from "../logic";
-import { blockedHost, verifyCandidate } from "../verify";
+import { blockedHost, cleanTitle, verifyCandidate } from "../verify";
 import { seedIdeas } from "../../../seed/ideas";
 import { seedInventory } from "../../../seed";
 import { matchLine } from "@shared/catalog";
@@ -79,5 +79,13 @@ describe("updatedLabel", () => {
     const now = new Date(2026, 10, 28, 9, 0).getTime();
     expect(updatedLabel(new Date(2026, 10, 28, 6, 4).getTime(), now)).toBe("Updated today at 6:04 AM");
     expect(updatedLabel(new Date(2026, 10, 27, 6, 4).getTime(), now)).toMatch(/^Updated yesterday/);
+  });
+});
+
+describe("cleanTitle", () => {
+  it("drops a trailing Recipe and (VIDEO)", () => {
+    expect(cleanTitle("Honey Glazed Salmon Recipe")).toBe("Honey Glazed Salmon");
+    expect(cleanTitle("Honey Garlic Chicken Recipe (VIDEO)")).toBe("Honey Garlic Chicken");
+    expect(cleanTitle("Recipe")).toBe("Recipe");
   });
 });
