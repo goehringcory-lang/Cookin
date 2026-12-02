@@ -34,6 +34,9 @@
 .ck-ideas__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ck-s2); }
 .ck-ideas__empty .ck-h2, .ck-ideas__empty p { margin: 0; }
 
+.ck-ideas__group { margin: 0 0 var(--ck-s2); }
+.ck-ideas__more { margin-top: var(--ck-s3); }
+section + section .ck-ideas__group { margin-top: var(--ck-s5); }
 .ck-ideas__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ck-s3); }
 .ck-ideas__card { overflow: hidden; display: flex; flex-direction: column; }
 .ck-ideas__open {
