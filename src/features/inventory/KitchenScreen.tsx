@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import type { CatalogItem, ListEntry, StockStatus } from "@shared/types";
 import { store, useCollection } from "@shared/store";
 import { addDays, setStatus as setInventoryStatus, todayYmd, useCatalogVersion, useOwned, weekStart } from "@shared/domain";
-import { CATALOG, allItems, analyzeRecipe, getItem } from "@shared/catalog";
+import { CATALOG, CATEGORIES, allItems, analyzeRecipe, getItem } from "@shared/catalog";
 import { InventoryScreen } from "./InventoryScreen";
 import type { CatalogEntry, InventoryActions, InventoryItem } from "./types";
 
@@ -19,8 +19,8 @@ const manualId = (itemId: string) => MANUAL_PREFIX + itemId;
 const slug = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/** Catalog section order, as the catalog lists them. */
-const CATEGORY_ORDER = [...new Set(CATALOG.map((c) => c.category))];
+/** Section order: the catalog's category order (walkthrough order), then any others it lists. */
+const CATEGORY_ORDER = [...new Set([...CATEGORIES.map((c) => c.name), ...CATALOG.map((c) => c.category)])];
 
 /** For each catalog id, the title of the first upcoming planned recipe (next 14 days) that needs it. */
 function useNeededFor(): Map<string, string> {

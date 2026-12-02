@@ -33,10 +33,11 @@ export interface InventoryScreenProps {
   checkedOnList?: ReadonlySet<string>;
 }
 
-/** Pantry, Fridge, Freezer, plus Spices (pantry spices and dried herbs) so the pantry stays short. */
+/** Pantry, Counter (the produce and bread basket), Fridge, Freezer, plus Spices (pantry spices and dried herbs) so the pantry stays short. */
 export type Tab = StorageLocation | "spices";
 const TABS: { id: Tab; label: string }[] = [
   { id: "pantry", label: "Pantry" },
+  { id: "counter", label: "Counter" },
   { id: "fridge", label: "Fridge" },
   { id: "freezer", label: "Freezer" },
   { id: "spices", label: "Spices" },
@@ -146,7 +147,8 @@ export function InventoryScreen({
 
   const setOne = useCallback(
     (item: InventoryItem, status: StockStatus) => {
-      let text = `${item.name} moved to ${STATUS_WORD[status]}.`;
+      let text =
+        status === "out" ? `Out of ${item.name}. Moved to Don't have.` : `${item.name} moved to ${STATUS_WORD[status]}.`;
       let action: Toast["action"];
       if (status === "have") text = `${item.name} is back in stock.`;
       else if (status === "low") text += " Added to your list.";
@@ -171,14 +173,21 @@ export function InventoryScreen({
   const tabItems = useMemo(() => items.filter((i) => inTab(i, tab)), [items, tab]);
   const counts = useMemo(() => countByStatus(searching ? items : tabItems), [items, tabItems, searching]);
   const tabNeeds = useMemo(() => {
-    const m: Record<Tab, number> = { pantry: 0, fridge: 0, freezer: 0, spices: 0 };
+    const m: Record<Tab, number> = { pantry: 0, counter: 0, fridge: 0, freezer: 0, spices: 0 };
     for (const i of items) if (isOnList(i)) m[isSpice(i) ? "spices" : i.location]++;
     return m;
   }, [items]);
 
+  // In a tab's "All" view, out items leave the stocked rows and show with the greyed "Don't have" items.
+  // Search and the "Out" filter still list them as rows.
+  const hideOut = !searching && filter === "all";
   const visible = useMemo(
-    () => filterItems(searching ? items : tabItems, { status: filter, query: deferredQuery }),
-    [items, tabItems, filter, deferredQuery, searching],
+    () =>
+      filterItems(searching ? items : hideOut ? tabItems.filter((i) => i.status !== "out") : tabItems, {
+        status: filter,
+        query: deferredQuery,
+      }),
+    [items, tabItems, filter, deferredQuery, searching, hideOut],
   );
   const groups = useMemo(() => groupByCategory(visible, categoryOrder), [visible, categoryOrder]);
   const suggestions = useMemo(
@@ -194,32 +203,36 @@ export function InventoryScreen({
 
   const tabLabel = TABS.find((t) => t.id === tab)!.label.toLowerCase();
   const inSection = useCallback((e: { location: StorageLocation; category: string }) => inTab(e, tab), [tab]);
-  /** Catalog items in this tab you don't have (not in the kitchen at all), by section. Out items already show as rows. */
+  /** Everything in this tab you don't have, by section: catalog items not in the kitchen, plus items marked out. */
   const missingBySection = useMemo(() => {
     const m = new Map<string, BrowseEntry[]>();
-    for (const g of browseGroups(catalog, items, inSection, "", categoryOrder)) {
-      const list = g.items.filter((e) => !e.out);
-      if (list.length) m.set(g.category, list);
-    }
+    for (const g of browseGroups(catalog, items, inSection, "", categoryOrder)) m.set(g.category, g.items);
     return m;
   }, [catalog, items, inSection, categoryOrder]);
-  const showMissing = showAll && !searching && filter === "all";
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // Out items always show in their section, even with "Only mine"; other missing items only with "Show all".
+  const showMissing = hideOut;
+  const missingShown = useCallback((list: BrowseEntry[]) => (showAll ? list : list.filter((e) => e.out)), [showAll]);
 
   /** Sections to draw: stocked groups, plus (when showing everything) sections where you have nothing yet. */
   const sections = useMemo(() => {
     const byCat = new Map(groups.map((g) => [g.category, g.items]));
     const cats = [...byCat.keys()];
-    if (showMissing) for (const c of missingBySection.keys()) if (!byCat.has(c)) cats.push(c);
+    if (showMissing)
+      for (const [c, list] of missingBySection) if (!byCat.has(c) && missingShown(list).length) cats.push(c);
     const order = categoryOrder ?? [];
     const rank = (c: string) => (order.indexOf(c) === -1 ? Number.MAX_SAFE_INTEGER : order.indexOf(c));
     if (showMissing) cats.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     return cats.map((c) => ({
       category: c,
       items: byCat.get(c) ?? [],
-      missing: showMissing ? (missingBySection.get(c) ?? []) : [],
+      missing: showMissing ? missingShown(missingBySection.get(c) ?? []) : [],
     }));
-  }, [groups, missingBySection, showMissing, categoryOrder]);
-  const missingCount = useMemo(() => [...missingBySection.values()].reduce((n, l) => n + l.length, 0), [missingBySection]);
+  }, [groups, missingBySection, showMissing, missingShown, categoryOrder]);
+  const missingCount = useMemo(
+    () => [...missingBySection.values()].reduce((n, l) => n + l.filter((e) => !e.out).length, 0),
+    [missingBySection],
+  );
 
   /** Add everything picked in the browse sheet: new items are added, out items flip back to Have. */
   const addPicked = (picked: BrowseEntry[], status: "have" | "out") => {
@@ -406,7 +419,7 @@ export function InventoryScreen({
             <h2 className="inv-group__title">
               {formatCategory(g.category)}
               <span className="inv-group__count">
-                {showMissing ? `${g.items.length} of ${g.items.length + g.missing.length}` : g.items.length}
+                {showMissing && showAll ? `${g.items.length} of ${g.items.length + g.missing.length}` : g.items.length}
               </span>
             </h2>
             {g.items.length > 0 && (
@@ -420,20 +433,31 @@ export function InventoryScreen({
               <div className="inv-missing">
                 <p className="inv-missing__label">Don't have · tap any you do</p>
                 <div className="inv-browse__chips">
-                  {g.missing.map((e) => (
-                    <button
-                      key={e.id}
-                      type="button"
-                      className="inv-pick inv-pick--missing"
-                      aria-label={`Add ${e.name}, I have it`}
-                      onClick={() => addFromCatalog(e, "have")}
-                    >
-                      <span className="inv-pick__mark" aria-hidden="true">
-                        +
-                      </span>
-                      {shortName(e.name)}
-                    </button>
-                  ))}
+                  {g.missing.map((e) => {
+                    const owned = e.out ? byId.get(e.id) : undefined;
+                    const listed = owned !== undefined && isOnList(owned);
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        className={`inv-pick inv-pick--missing${e.out ? " inv-pick--out" : ""}${listed ? " inv-pick--listed" : ""}`}
+                        aria-label={`Add ${e.name}, I have it${listed ? `. ${shortName(e.name)} on list` : ""}`}
+                        onClick={() => (owned ? setOne(owned, "have") : addFromCatalog(e, "have"))}
+                        onContextMenu={(ev) => {
+                          if (!owned) return;
+                          ev.preventDefault();
+                          setSheet({ kind: "edit", id: owned.id });
+                        }}
+                      >
+                        <span className="inv-pick__mark" aria-hidden="true">
+                          +
+                        </span>
+                        {shortName(e.name)}
+                        {listed && " "}
+                        {listed && <span className="inv-pick__listed">on list</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

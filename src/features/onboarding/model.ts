@@ -2,6 +2,7 @@ import type { CatalogItem, Location } from "@shared/types";
 
 export const LOCATIONS: { id: Location; title: string; emoji: string; blurb: string }[] = [
   { id: "pantry", title: "Pantry", emoji: "🥫", blurb: "Dry goods, spices, cans and jars." },
+  { id: "counter", title: "Counter", emoji: "🧺", blurb: "The basket: onions, potatoes, bread and fruit that stays out." },
   { id: "fridge", title: "Fridge", emoji: "🧀", blurb: "Dairy, produce and opened condiments." },
   { id: "freezer", title: "Freezer", emoji: "🧊", blurb: "Frozen vegetables, meat and ready-to-cook." },
 ];

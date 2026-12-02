@@ -8,7 +8,7 @@
 
 /* ---------- ingredient catalog (owned by the catalog module) ---------- */
 
-export type Location = "pantry" | "fridge" | "freezer";
+export type Location = "pantry" | "counter" | "fridge" | "freezer";
 
 export interface CatalogItem {
   /** Stable kebab-case slug, e.g. "short-pasta", "peanut-butter". Never rename once shipped. */

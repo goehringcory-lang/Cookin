@@ -1,6 +1,6 @@
 import type { Category } from '../types';
 
-/** Ordered for the onboarding walkthrough: pantry, then fridge, then freezer. */
+/** Ordered for the onboarding walkthrough: pantry, counter, fridge, then freezer. */
 export const CATEGORIES: Category[] = [
   // Pantry
   { id: 'baking', name: 'Flours & baking', location: 'pantry', icon: '🧁' },
@@ -14,10 +14,13 @@ export const CATEGORIES: Category[] = [
   { id: 'sauces', name: 'Sauces & condiments', location: 'pantry', icon: '🍶' },
   { id: 'spices', name: 'Spices & dried herbs', location: 'pantry', icon: '🧂' },
   { id: 'nuts-seeds', name: 'Nuts, seeds & dried fruit', location: 'pantry', icon: '🥜' },
-  { id: 'bread', name: 'Bread, tortillas & crackers', location: 'pantry', icon: '🍞' },
+  { id: 'bread', name: 'Tortillas, flatbreads & crackers', location: 'pantry', icon: '🌮' },
   { id: 'snacks', name: 'Snacks & lunchbox', location: 'pantry', icon: '🍪' },
-  { id: 'counter-produce', name: 'Onions, garlic, potatoes & counter fruit', location: 'pantry', icon: '🧅' },
   { id: 'wine-spirits', name: 'Wine & spirits for cooking', location: 'pantry', icon: '🍷' },
+  // Counter (the basket of produce and bread that isn't refrigerated)
+  { id: 'counter-produce', name: 'Onions, garlic, potatoes & squash', location: 'counter', icon: '🧅' },
+  { id: 'counter-fruit', name: 'Counter fruit', location: 'counter', icon: '🍌' },
+  { id: 'counter-bread', name: 'Bread & buns', location: 'counter', icon: '🍞' },
   // Fridge
   { id: 'dairy', name: 'Milk, cream, butter & eggs', location: 'fridge', icon: '🧈' },
   { id: 'cheese', name: 'Cheese', location: 'fridge', icon: '🧀' },

@@ -191,7 +191,7 @@
 /* Location tabs (segmented control) */
 .inv-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   margin-top: 10px;
   padding: 3px;
@@ -203,13 +203,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
   min-height: 44px;
   border: 0;
   border-radius: var(--ck-r-pill, 999px);
   background: transparent;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  padding: 0 2px;
   color: var(--inv-muted) !important;
   transition: background 0.16s, color 0.16s;
 }
@@ -1005,6 +1006,21 @@
 }
 .inv-pick--missing:active {
   background: var(--inv-accent-soft);
+}
+/* Out items that are headed to the grocery list */
+.inv-pick--listed {
+  border-color: var(--inv-out-ink);
+}
+.inv-pick__listed {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--inv-out-soft);
+  color: var(--inv-out-ink);
 }
 .inv-chips .inv-showall {
   flex: none;

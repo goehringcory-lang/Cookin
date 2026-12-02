@@ -3,7 +3,7 @@ import { test, expect, openDemo, expectNoHorizontalScroll, axeViolations } from 
 import { tabBar } from "./helpers";
 
 const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const stepLabel = (page: Page, n: number) => page.getByText(`Step ${n} of 5`);
+const stepLabel = (page: Page, n: number) => page.getByText(`Step ${n} of 6`);
 
 /** Every onboarding screen must fit the phone and be accessible. */
 async function expectScreenOk(page: Page) {
@@ -42,25 +42,32 @@ test.describe("first-run onboarding", () => {
     await expect(chip(page, "Cornmeal")).toHaveAttribute("aria-pressed", "true");
     await chip(page, "Cornmeal").click(); // deselect one
     await expect(chip(page, "Cornmeal")).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: /^Next: Counter/ }).click();
+
+    // Step 2: counter (the basket)
+    await expect(stepLabel(page, 2)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Counter/ })).toBeVisible();
+    await expectScreenOk(page);
+    await expect(chip(page, "Russet potatoes")).toBeVisible();
     await page.getByRole("button", { name: /^Next: Fridge/ }).click();
 
-    // Step 2: fridge
-    await expect(stepLabel(page, 2)).toBeVisible();
+    // Step 3: fridge
+    await expect(stepLabel(page, 3)).toBeVisible();
     await expect(page.getByRole("heading", { name: /Fridge/ })).toBeVisible();
     await expectScreenOk(page);
     await page.getByRole("button", { name: /^✓ Select common/ }).first().click();
     await expect(page.getByText(/[1-9]\d* selected/)).toBeVisible();
     await page.getByRole("button", { name: /^Next: Freezer/ }).click();
 
-    // Step 3: freezer
-    await expect(stepLabel(page, 3)).toBeVisible();
+    // Step 4: freezer
+    await expect(stepLabel(page, 4)).toBeVisible();
     await expect(page.getByRole("heading", { name: /Freezer/ })).toBeVisible();
     await expectScreenOk(page);
     await page.getByRole("button", { name: /^✓ Select common/ }).first().click();
     await page.getByRole("button", { name: /^Next: Always-buy/ }).click();
 
-    // Step 4: always buy (staples + kids' snacks)
-    await expect(stepLabel(page, 4)).toBeVisible();
+    // Step 5: always buy (staples + kids' snacks)
+    await expect(stepLabel(page, 5)).toBeVisible();
     await expect(page.getByRole("heading", { name: /Always buy/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Kids' snacks & lunchbox" })).toBeVisible();
     await expect(chip(page, "Milk")).toHaveAttribute("aria-pressed", "true");
@@ -73,8 +80,8 @@ test.describe("first-run onboarding", () => {
     await expectScreenOk(page);
     await page.getByRole("button", { name: /^Review/ }).click();
 
-    // Step 5: review
-    await expect(stepLabel(page, 5)).toBeVisible();
+    // Step 6: review
+    await expect(stepLabel(page, 6)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Your kitchen is set" })).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: "Pantry" })).toContainText(/\d+ items?/);
     await expect(page.getByRole("listitem").filter({ hasText: "Always buy" })).toContainText(/\d+ items?/);
@@ -124,6 +131,7 @@ test.describe("first-run onboarding", () => {
     await chip(page, "All-purpose flour").click();
     await chip(page, "Cornmeal").click();
     await chip(page, "Cornmeal").click(); // on, then off again
+    await page.getByRole("button", { name: /^Next: Counter/ }).click();
     await page.getByRole("button", { name: /^Next: Fridge/ }).click();
     await page.getByRole("button", { name: /^Next: Freezer/ }).click();
     await page.getByRole("button", { name: /^Next: Always-buy/ }).click();
@@ -138,7 +146,7 @@ test.describe("first-run onboarding", () => {
     const rowOf = (name: string) =>
       page.locator(".inv-row", { has: page.locator(".inv-row__name", { hasText: new RegExp(`^${name}$`) }) }).first();
     await expect(rowOf("All-purpose flour")).toHaveClass(/inv-row--have/);
-    await expect(rowOf("Cornmeal")).not.toHaveClass(/inv-row--have/);
+    await expect(rowOf("Cornmeal")).toHaveCount(0);
 
     // List: chosen staples are listed, the unchosen one is not
     await tabBar(page).getByRole("button", { name: "List" }).click();
@@ -158,7 +166,7 @@ test.describe("first-run onboarding", () => {
   test("progress survives a reload mid-setup", async ({ page }) => {
     await page.getByRole("button", { name: "Let's go" }).click();
     await chip(page, "All-purpose flour").click();
-    await page.getByRole("button", { name: /^Next: Fridge/ }).click();
+    await page.getByRole("button", { name: /^Next: Counter/ }).click();
     await expect(stepLabel(page, 2)).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Dinner, sorted." }).or(stepLabel(page, 2))).toBeVisible();

@@ -146,6 +146,7 @@ export function findExisting(name: string, items: InventoryItem[]): InventoryIte
 export function guessLocation(name: string): StorageLocation {
   const n = normalize(name);
   if (/\b(frozen|ice cream|popsicle|freezer)\b/.test(n)) return 'freezer';
+  if (/\b(onion|onions|shallot|shallots|garlic|potato|potatoes|squash|banana|bananas|avocado|avocados|tomato|tomatoes|bread|loaf|bagel|bagels|buns?|baguette)\b/.test(n)) return 'counter';
   if (
     /\b(milk|cream|cheese|yogurt|yoghurt|butter|egg|eggs|juice|tofu|lettuce|spinach|kale|herb|cilantro|parsley|basil|chicken|beef|pork|turkey|sausage|bacon|ham|fish|salmon|shrimp|hummus|salsa|tortilla|berries|grapes|celery|carrot|carrots|pepper|peppers|cucumber|zucchini|mushroom|mushrooms|deli|leftover)\b/.test(
       n,

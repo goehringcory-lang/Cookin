@@ -73,7 +73,7 @@ const BY_NAME: [RegExp, string][] = [
   [/pastry|pie/, "🥧"],
 ];
 
-const BY_LOCATION: Record<StorageLocation, string> = { pantry: "🥫", fridge: "🧊", freezer: "❄️" };
+const BY_LOCATION: Record<StorageLocation, string> = { pantry: "🥫", counter: "🧺", fridge: "🧊", freezer: "❄️" };
 
 /** Sections where every item should share one icon, checked before the name rules. */
 const SECTION_FIRST: [RegExp, string][] = [

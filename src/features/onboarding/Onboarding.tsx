@@ -36,8 +36,10 @@ function withCustom(groups: CategoryGroup[], items: CatalogItem[], loc: Location
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** "Step n of 5" counts the five screens after Welcome. */
-const STEP_COUNT = 5;
+/** One step per location, then Always buy, then Review. "Step n of N" counts the screens after Welcome. */
+const LOC_STEPS = LOCATIONS.length;
+const STAPLES_STEP = LOC_STEPS + 1;
+const STEP_COUNT = LOC_STEPS + 2;
 const PREVIEW = 10; // chips shown per category before "Show all"
 
 const buzz = () => {
@@ -72,7 +74,7 @@ export function Onboarding() {
   }, [customDocs, catalogVersion]);
 
   const counts = useMemo(() => {
-    const byLoc: Record<Location, number> = { pantry: 0, fridge: 0, freezer: 0 };
+    const byLoc: Record<Location, number> = { pantry: 0, counter: 0, fridge: 0, freezer: 0 };
     for (const it of items) if (owned.has(it.id) && !it.assumed) byLoc[it.location]++;
     return byLoc;
   }, [items, owned]);
@@ -114,7 +116,7 @@ export function Onboarding() {
       />
     );
 
-  const loc = step >= 1 && step <= 3 ? LOCATIONS[step - 1] : null;
+  const loc = step >= 1 && step <= LOC_STEPS ? LOCATIONS[step - 1] : null;
 
   return (
     <div className="ob">
@@ -160,13 +162,13 @@ export function Onboarding() {
           setMany={setMany}
           addCustom={addCustom}
           onNext={() => go(step + 1)}
-          nextLabel={step < 3 ? `Next: ${LOCATIONS[step].title}` : "Next: Always-buy items"}
+          nextLabel={step < LOC_STEPS ? `Next: ${LOCATIONS[step].title}` : "Next: Always-buy items"}
         />
       )}
 
-      {step === 4 && <StaplesStep docs={stapleDocs} onNext={() => go(5)} />}
+      {step === STAPLES_STEP && <StaplesStep docs={stapleDocs} onNext={() => go(STEP_COUNT)} />}
 
-      {step === 5 && (
+      {step === STEP_COUNT && (
         <ReviewStep
           counts={counts}
           staples={Object.values(stapleDocs).filter((s) => s.active).length}
@@ -606,7 +608,7 @@ function ReviewStep({
 }) {
   const rows = [
     ...LOCATIONS.map((l, i) => ({ step: i + 1, emoji: l.emoji, title: l.title, n: plural(counts[l.id], "item") })),
-    { step: 4, emoji: "🔁", title: "Always buy", n: plural(staples, "item") },
+    { step: STAPLES_STEP, emoji: "🔁", title: "Always buy", n: plural(staples, "item") },
   ];
   return (
     <section className="ob-main ob-done">
