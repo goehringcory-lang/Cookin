@@ -14,7 +14,7 @@ export {
   makeHas, commonItemIds, CATEGORIES, listNameOf,
 } from "../../../packages/ingredients/src";
 
-export const LOCATION_NAMES: Record<Location, string> = { pantry: "Pantry", fridge: "Fridge", freezer: "Freezer" };
+export const LOCATION_NAMES: Record<Location, string> = { pantry: "Pantry", counter: "Counter", fridge: "Fridge", freezer: "Freezer" };
 
 const CATEGORY_NAME = new Map(ing.CATEGORIES.map((c) => [c.id, c.name]));
 

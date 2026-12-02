@@ -1,5 +1,5 @@
 /** Where an item lives in the kitchen. Onboarding walks these in this order. */
-export type Location = 'pantry' | 'fridge' | 'freezer';
+export type Location = 'pantry' | 'counter' | 'fridge' | 'freezer';
 
 /** An onboarding section, e.g. "Pasta & noodles". Each category belongs to one location. */
 export interface Category {

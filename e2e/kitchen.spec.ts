@@ -4,6 +4,9 @@ import { test, expect, openDemo, expectNoHorizontalScroll, axeViolations } from 
 const row = (page: Page, name: string) =>
   page.locator(".inv-row", { has: page.locator(".inv-row__name", { hasText: new RegExp(`^${name}$`) }) }).first();
 
+/** The greyed "Don't have" chip for an item you're out of. */
+const outChip = (page: Page, name: string) => page.locator(`.inv-pick--out[aria-label^="Add ${name},"]`);
+
 /** Name of the first item in the current tab with this status. */
 async function firstWith(page: Page, status: "have" | "low" | "out") {
   return (await page.locator(`.inv-row--${status} .inv-row__name`).first().textContent())!.trim();
@@ -27,19 +30,36 @@ test.describe("Kitchen screen", () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test("tap marks an item out, Undo brings it back", async ({ page }) => {
+  test("tap marks an item out: it moves to Don't have, Undo brings it back", async ({ page }) => {
     const name = await firstWith(page, "have");
     await row(page, name).locator(".inv-row__main").click();
-    await expect(row(page, name)).toHaveClass(/inv-row--out/);
+    await expect(row(page, name)).toHaveCount(0);
+    await expect(outChip(page, name)).toBeVisible();
     await page.locator(".inv-toast").getByRole("button", { name: "Undo" }).click();
     await expect(row(page, name)).toHaveClass(/inv-row--have/);
+    await expect(outChip(page, name)).toHaveCount(0);
+  });
+
+  test("tapping an out item in Don't have puts it back in stock", async ({ page }) => {
+    const name = await firstWith(page, "have");
+    await row(page, name).locator(".inv-row__main").click();
+    await outChip(page, name).click();
+    await expect(row(page, name)).toHaveClass(/inv-row--have/);
+  });
+
+  test("the Out filter still lists out items as rows", async ({ page }) => {
+    const name = await firstWith(page, "have");
+    await row(page, name).locator(".inv-row__main").click();
+    await page.getByRole("button", { name: /^Out/ }).click();
+    await expect(row(page, name)).toHaveClass(/inv-row--out/);
   });
 
   test("out item can be added to the list from the toast", async ({ page }) => {
     const name = await firstWith(page, "have");
     await row(page, name).getByRole("radio", { name: "Out" }).click();
     await page.locator(".inv-toast").getByRole("button", { name: "Add to list", exact: true }).click();
-    await expect(row(page, name).locator(".inv-row__status")).toHaveText("Out · on your list");
+    await expect(outChip(page, name)).toHaveClass(/inv-pick--listed/);
+    await expect(outChip(page, name)).toContainText("on list");
   });
 
   test("Low puts an item on the list and counts it", async ({ page }) => {
@@ -86,18 +106,29 @@ test.describe("Kitchen screen", () => {
 
   test("tabs show items you don't have; one tap marks one Have", async ({ page }) => {
     await page.getByRole("tab", { name: /Freezer/ }).click();
-    const chip = page.locator(".inv-pick--missing").first();
+    const chip = page.locator(".inv-pick--missing:not(.inv-pick--out)").first();
     const name = (await chip.getAttribute("aria-label"))!.replace(/^Add (.*), I have it$/, "$1");
     await chip.click();
     await expect(row(page, name)).toHaveClass(/inv-row--have/);
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
     expect(await axeViolations(page)).toEqual([]);
     await page.getByRole("button", { name: "Only mine" }).click();
-    await expect(page.locator(".inv-pick--missing")).toHaveCount(0);
+    await expect(page.locator(".inv-pick--missing:not(.inv-pick--out)")).toHaveCount(0);
   });
 
-  test("tabs switch between pantry, fridge, freezer and spices", async ({ page }) => {
-    for (const tab of ["Fridge", "Freezer", "Spices", "Pantry"]) {
+  test("Counter tab holds the produce and bread basket", async ({ page }) => {
+    await page.getByRole("tab", { name: /Counter/ }).click();
+    for (const heading of ["Onions, garlic, potatoes & squash", "Counter fruit", "Bread & buns"])
+      await expect(page.locator(".inv-group__title", { hasText: heading })).toBeVisible();
+    for (const n of ["Russet potatoes", "Garlic", "Bananas", "Sandwich bread"])
+      await expect(
+        page.locator(`.inv-row:has(.inv-row__name:text-is("${n}")), .inv-pick--missing[aria-label^="Add ${n},"]`).first(),
+      ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("tabs switch between pantry, counter, fridge, freezer and spices", async ({ page }) => {
+    for (const tab of ["Counter", "Fridge", "Freezer", "Spices", "Pantry"]) {
       await page.getByRole("tab", { name: new RegExp(tab) }).click();
       await expect(page.getByRole("tab", { name: new RegExp(tab) })).toHaveAttribute("aria-selected", "true");
     }
@@ -122,7 +153,7 @@ test.describe("Kitchen screen", () => {
     await expect(restock).toBeVisible();
     await restock.click();
     await expect(page.locator(".inv-toast")).toContainText("Restocked");
-    for (const tab of ["Pantry", "Fridge", "Freezer", "Spices"]) {
+    for (const tab of ["Pantry", "Counter", "Fridge", "Freezer", "Spices"]) {
       await page.getByRole("tab", { name: new RegExp(tab) }).click();
       await expect(page.locator(".inv-row--low")).toHaveCount(0);
     }

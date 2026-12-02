@@ -59,6 +59,7 @@ export interface InventoryActions {
 
 export const LOCATIONS: { id: StorageLocation; label: string; icon: string }[] = [
   { id: "pantry", label: "Pantry", icon: "🥫" },
+  { id: "counter", label: "Counter", icon: "🧺" },
   { id: "fridge", label: "Fridge", icon: "🧊" },
   { id: "freezer", label: "Freezer", icon: "❄️" },
 ];
