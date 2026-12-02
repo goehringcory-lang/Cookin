@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useCollection, useDoc } from "@shared/store";
 import { navigate } from "../../app/nav";
 import { useStatusMap } from "../planner/data";
-import { liveIdeas } from "./logic";
+import { picks } from "./logic";
 
 export const ideasHref = (slot?: string) => (slot ? `ideas/for=${slot}` : "ideas");
 
@@ -12,14 +12,14 @@ export function useIdeaCount(): { count: number; ran: boolean } {
   const library = useCollection("recipes");
   const status = useStatusMap();
   const run = useDoc("ideaMeta", "run");
-  const count = useMemo(() => liveIdeas(ideas, library, status).length, [ideas, library, status]);
+  const count = useMemo(() => picks(ideas, library, status).filter((p) => p.m.a.missing.length === 0).length, [ideas, library, status]);
   return { count, ran: !!run?.at };
 }
 
 export function IdeasCard() {
   const { count, ran } = useIdeaCount();
   const sub = count > 0 ? `${count} ${count === 1 ? "dinner" : "dinners"} you have everything for`
-    : ran ? "Nothing new you can make right now" : "New ideas from around the web, every morning";
+    : ran ? "Nothing you can make right now" : "New ideas from around the web, every morning";
   return (
     <button className="ck-card ck-card--pad ck-ideas-card" onClick={() => navigate(ideasHref())}>
       <span className="ck-ideas-card__icon" aria-hidden="true">

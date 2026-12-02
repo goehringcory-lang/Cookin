@@ -1,18 +1,19 @@
 /**
- * #ideas — "What can I make?": dinners from around the web that Cory has every ingredient for
- * right now. Found each morning by the daily finder (tools/ideas), re-checked live here.
+ * #ideas — "What can I make?": Cory's own recipes he can make now (or is one item short on) first,
+ * then dinners from around the web he has every ingredient for. Web ideas are found each morning
+ * by the daily finder (tools/ideas); everything is re-checked live here.
  *   #ideas                         browse; tapping one opens #recipe/<id>
  *   #ideas/for=2026-12-03:dinner   picking for an empty night; the recipe screen offers "Add to Thursday"
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useCollection, useDoc } from "@shared/store";
 import { todayYmd } from "@shared/domain";
 import { navigate } from "../../app/nav";
 import { useStatusMap } from "../planner/data";
-import { dayName, relDay } from "../planner/logic";
+import { dayName, itemName, relDay } from "../planner/logic";
 import { href, parseParams, parseSlot } from "../planner/routes";
 import { BackIcon, HaveBadge, RecipeImg, Time, ToastHost, toast } from "../planner/ui";
-import { applyFilters, FILTERS, freezerLine, liveIdeas, PAGE_SIZE, updatedLabel, type IdeaFilter } from "./logic";
+import { applyFilters, FILTERS, freezerLine, picks, PAGE_SIZE, updatedLabel, type IdeaFilter, type Pick } from "./logic";
 import { hideIdea, requestMore } from "./actions";
 import "./ideas.css";
 
@@ -24,15 +25,21 @@ export function IdeasScreen({ param }: { param?: string }) {
   const status = useStatusMap();
   const run = useDoc("ideaMeta", "run");
   const [on, setOn] = useState<Set<IdeaFilter>>(() => new Set());
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  // Each group pages on its own, so a long list of your recipes never hides the new ideas.
+  const [limit, setLimit] = useState({ mine: PAGE_SIZE, web: PAGE_SIZE });
 
-  const all = useMemo(() => liveIdeas(ideas, library, status), [ideas, library, status]);
+  const all = useMemo(() => picks(ideas, library, status), [ideas, library, status]);
   const shown = useMemo(() => applyFilters(all, on), [all, on]);
+  const allMine = shown.filter((p) => !p.idea);
+  const allWeb = shown.filter((p) => p.idea);
+  const mine = allMine.slice(0, limit.mine);
+  const web = allWeb.slice(0, limit.web);
+  const open = (p: Pick) => navigate(href.recipe(p.id, slot ? { add: params.for } : {}));
   const asked = !!run?.wantMoreAt && run.wantMoreAt > (run.at ?? 0);
   const today = todayYmd();
   const forLabel = slot ? (relDay(slot.date, today) === "Today" ? "tonight" : dayName(slot.date, true)) : undefined;
 
-  const toggle = (f: IdeaFilter) => { const n = new Set(on); if (n.has(f)) n.delete(f); else n.add(f); setOn(n); setLimit(PAGE_SIZE); };
+  const toggle = (f: IdeaFilter) => { const n = new Set(on); if (n.has(f)) n.delete(f); else n.add(f); setOn(n); setLimit({ mine: PAGE_SIZE, web: PAGE_SIZE }); };
   const back = () => (history.length > 1 ? history.back() : navigate("home"));
 
   return (
@@ -42,7 +49,7 @@ export function IdeasScreen({ param }: { param?: string }) {
         <div className="ck-ideas__head">
           <h1 className="ck-h1">What can I make?</h1>
           <p className="ck-appbar__sub">
-            {forLabel ? `Picking dinner for ${forLabel}. ` : ""}Dinners you have every ingredient for.
+            {forLabel ? `Picking dinner for ${forLabel}. ` : ""}Your recipes first, then new ideas you have every ingredient for.
             {updatedLabel(run?.at) && <span className="ck-ideas__updated"> {updatedLabel(run?.at)}.</span>}
           </p>
         </div>
@@ -66,37 +73,51 @@ export function IdeasScreen({ param }: { param?: string }) {
           {all.length > 0 && <button className="ck-btn ck-btn--ghost" onClick={() => setOn(new Set())}>Clear filters</button>}
         </div>
       ) : (
-        <ul className="ck-ideas__list" aria-label="Recipe ideas">
-          {shown.slice(0, limit).map(({ idea, freezer }) => (
-            <li key={idea.id} className="ck-card ck-ideas__card">
-              <button className="ck-ideas__open" onClick={() => navigate(href.recipe(idea.id, slot ? { add: params.for } : {}))} aria-label={`Open ${idea.title}`}>
-                <div className="ck-ideas__img"><RecipeImg recipe={idea} /></div>
-                <div className="ck-ideas__body">
-                  <h2 className="ck-ideas__title">{idea.title}</h2>
-                  {idea.site && <span className="ck-muted ck-small">{idea.site}</span>}
-                  <div className="ck-recipe-card__meta">
-                    <Time minutes={idea.totalMinutes} />
-                    <HaveBadge missing={0} />
-                    {idea.kidFriendly && <span className="ck-badge ck-ideas__kid">Kid-friendly</span>}
-                  </div>
-                  {(idea.note || freezerLine(freezer)) && (
-                    <p className="ck-small ck-ideas__note">{[idea.note, freezerLine(freezer)].filter(Boolean).join(" · ")}</p>
-                  )}
-                </div>
-              </button>
-              <button className="ck-btn ck-btn--ghost ck-btn--sm ck-ideas__hide" onClick={() => {
-                hideIdea(idea.id);
-                toast(`Hid ${idea.title}. It won’t be suggested again.`, { label: "Undo", run: () => hideIdea(idea.id, false) });
-              }}>Not for us</button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {mine.length > 0 && (
+            <section aria-label="From your recipes">
+              <h2 className="ck-overline ck-ideas__group">From your recipes</h2>
+              <ul className="ck-ideas__list">
+                {mine.map((p) => (
+                  <li key={p.id} className="ck-card ck-ideas__card">
+                    <PickButton p={p} onOpen={open}>
+                      {p.m.a.missing.length === 1 && <p className="ck-small ck-ideas__note">Just need {itemName(p.m.a.missing[0])}</p>}
+                      {freezerLine(p.freezer) && <p className="ck-small ck-ideas__note">{freezerLine(p.freezer)}</p>}
+                    </PickButton>
+                  </li>
+                ))}
+              </ul>
+              <ShowMore left={allMine.length - mine.length} onMore={() => setLimit({ ...limit, mine: limit.mine + PAGE_SIZE })} />
+            </section>
+          )}
+          {web.length > 0 && (
+            <section aria-label="New ideas">
+              {mine.length > 0 && <h2 className="ck-overline ck-ideas__group">New ideas</h2>}
+              <ul className="ck-ideas__list" aria-label="Recipe ideas">
+                {web.map((p) => {
+                  const idea = p.idea!;
+                  return (
+                    <li key={p.id} className="ck-card ck-ideas__card">
+                      <PickButton p={p} onOpen={open}>
+                        {(idea.note || freezerLine(p.freezer)) && (
+                          <p className="ck-small ck-ideas__note">{[idea.note, freezerLine(p.freezer)].filter(Boolean).join(" · ")}</p>
+                        )}
+                      </PickButton>
+                      <button className="ck-btn ck-btn--ghost ck-btn--sm ck-ideas__hide" onClick={() => {
+                        hideIdea(idea.id);
+                        toast(`Hid ${idea.title}. It won’t be suggested again.`, { label: "Undo", run: () => hideIdea(idea.id, false) });
+                      }}>Not for us</button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <ShowMore left={allWeb.length - web.length} onMore={() => setLimit({ ...limit, web: limit.web + PAGE_SIZE })} />
+            </section>
+          )}
+        </>
       )}
 
       <div className="ck-ideas__footer">
-        {shown.length > limit && (
-          <button className="ck-btn ck-btn--secondary ck-btn--block" onClick={() => setLimit(limit + PAGE_SIZE)}>Show {Math.min(PAGE_SIZE, shown.length - limit)} more</button>
-        )}
         {asked ? (
           <p className="ck-muted ck-small ck-ideas__asked" role="status">Got it. New picks will be here after tomorrow morning’s run.</p>
         ) : (
@@ -106,4 +127,27 @@ export function IdeasScreen({ param }: { param?: string }) {
       <ToastHost />
     </div>
   );
+}
+
+function PickButton({ p, onOpen, children }: { p: Pick; onOpen: (p: Pick) => void; children?: ReactNode }) {
+  return (
+    <button className="ck-ideas__open" onClick={() => onOpen(p)} aria-label={`Open ${p.recipe.title}`}>
+      <div className="ck-ideas__img"><RecipeImg recipe={p.recipe} /></div>
+      <div className="ck-ideas__body">
+        <h3 className="ck-ideas__title">{p.recipe.title}</h3>
+        {p.idea?.site && <span className="ck-muted ck-small">{p.idea.site}</span>}
+        <div className="ck-recipe-card__meta">
+          <Time minutes={p.recipe.totalMinutes} />
+          <HaveBadge missing={p.m.a.missing.length} />
+          {p.idea?.kidFriendly && <span className="ck-badge ck-ideas__kid">Kid-friendly</span>}
+        </div>
+        {children}
+      </div>
+    </button>
+  );
+}
+
+function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null;
+  return <button className="ck-btn ck-btn--secondary ck-btn--block ck-ideas__more" onClick={onMore}>Show {Math.min(PAGE_SIZE, left)} more</button>;
 }

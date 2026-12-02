@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Idea, Recipe, StockStatus } from "@shared/types";
-import { applyFilters, freezerLine, liveIdeas, updatedLabel, withStaples } from "../logic";
+import { applyFilters, freezerLine, liveIdeas, myMakeable, picks, updatedLabel, withStaples } from "../logic";
 import { blockedHost, cleanTitle, verifyCandidate } from "../verify";
 import { seedIdeas } from "../../../seed/ideas";
 import { seedInventory } from "../../../seed";
@@ -33,19 +33,52 @@ describe("liveIdeas", () => {
   });
 });
 
+describe("your recipes come first", () => {
+  const recipe = (id: string, ingredients: string[], extra: Partial<Recipe> = {}): Recipe =>
+    ({ id, source: "nyt", title: id, ingredients, addedAt: 0, updatedAt: 0, ...extra });
+  const all = ["4 flour tortillas", "1 can black beans", "1 cup shredded cheddar"];
+  const lib = {
+    full: recipe("full", all, { totalMinutes: 40 }),
+    quick: recipe("quick", all, { totalMinutes: 15 }),
+    short1: recipe("short1", [...all, "1 pound shrimp"]),
+    short2: recipe("short2", [...all, "1 pound shrimp", "2 cups glorbnut paste", "1 bunch lemongrass", "1 cup tahini"]),
+    gone: recipe("gone", all, { removed: true }),
+    old: recipe("old", all, { archived: true }),
+  };
+  const st: Record<string, StockStatus> = { ...status };
+  for (const id of [...matchLine("1 pound shrimp"), ...matchLine("1 bunch lemongrass"), ...matchLine("1 cup tahini")]) st[id] = "out";
+
+  it("keeps makeable and one-short recipes, most makeable first", () => {
+    expect(myMakeable(lib, st).map((x) => x.recipe.id)).toEqual(["quick", "full", "short1"]);
+  });
+  it("lists your recipes above web ideas", () => {
+    const list = picks(byId(seedIdeas), lib, st);
+    const firstIdea = list.findIndex((p) => p.idea);
+    expect(firstIdea).toBe(3);
+    expect(list.slice(0, 3).every((p) => !p.idea)).toBe(true);
+    expect(list.slice(3).every((p) => p.idea && p.m.a.missing.length === 0)).toBe(true);
+  });
+  it("ranks a recipe with running-low items below one fully stocked", () => {
+    const low: Record<string, StockStatus> = { ...st };
+    for (const id of matchLine("1 cup shredded cheddar")) low[id] = "low";
+    const lib2 = { a: recipe("a", all), b: recipe("b", ["4 flour tortillas", "1 can black beans"]) };
+    expect(myMakeable(lib2, low).map((x) => x.recipe.id)).toEqual(["b", "a"]);
+  });
+});
+
 describe("filters", () => {
-  const live = liveIdeas(byId(seedIdeas), {}, status);
+  const live = picks(byId(seedIdeas), {}, status);
   it("30 min or less", () => {
-    expect(applyFilters(live, new Set(["under30"])).every((x) => (x.idea.totalMinutes ?? 99) <= 30)).toBe(true);
+    expect(applyFilters(live, new Set(["under30"])).every((x) => (x.recipe.totalMinutes ?? 99) <= 30)).toBe(true);
   });
   it("kid-friendly", () => {
     const k = applyFilters(live, new Set(["kid"]));
     expect(k.length).toBeGreaterThan(0);
-    expect(k.every((x) => x.idea.kidFriendly)).toBe(true);
+    expect(k.every((x) => x.idea?.kidFriendly)).toBe(true);
   });
   it("uses freezer stuff", () => {
     const f = applyFilters(live, new Set(["freezer"]));
-    expect(f.map((x) => x.idea.title)).toContain("Chicken Fried Rice with Peas and Corn");
+    expect(f.map((x) => x.recipe.title)).toContain("Chicken Fried Rice with Peas and Corn");
     expect(freezerLine(f[0].freezer)).toMatch(/^Uses /);
   });
 });
